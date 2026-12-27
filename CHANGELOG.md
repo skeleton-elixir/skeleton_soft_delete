@@ -1,3 +1,12 @@
+Não lançado
+-----------
+#### Changes
+* Documentação completa dos módulos (`@moduledoc`, `@doc`, `@spec`) e README ampliado.
+* `config/config.exs` passa a usar `import Config`.
+* Dependências do `mix.lock` atualizadas (Ecto/Ecto SQL 3.15, Postgrex 0.23); o desenvolvimento da biblioteca passa a exigir Elixir 1.15+.
+* `ex_doc` adicionado como dependência de desenvolvimento.
+* Sem mudanças de comportamento, SQL gerado ou API pública.
+
 1.0.0
 ------
 #### Changes

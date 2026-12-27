@@ -1,30 +1,37 @@
 # Sobre o Skeleton SoftDelete
 
-O Skeleton SoftDelete ajuda no tratamento de dados excluídos em sua aplicação, onde, nada é realmente deletado.
-O que o SoftDelete faz é sempre que houver um delete em uma tabela, ele irá marcar com uma flag `deleted_at` a linha para desmonstrar que foi excluída.
-Toda técnica se baseia na criação de views, triggers e funções diretamente no banco de dados.
+O Skeleton SoftDelete ajuda no tratamento de dados excluídos em sua aplicação:
+um `DELETE` feito pelo seu schema não apaga a linha, apenas preenche a coluna
+`deleted_at`. Toda a técnica se baseia em uma view, uma trigger e uma função
+criadas diretamente no PostgreSQL.
+
+Requer PostgreSQL e Ecto SQL 3.x.
 
 # Funcionamento
 
-## Função para exclusão
+Para uma tabela `users`:
 
-A funcão `soft_delete()` é responsável por marcar a linha como excluída, ou seja, receberá um valor na coluna `deleted_at`.
+| Objeto no PostgreSQL              | Papel                                                         |
+|-----------------------------------|---------------------------------------------------------------|
+| Coluna `users.deleted_at`         | `NULL` = registro ativo; preenchida = excluído                |
+| Função `public.soft_delete()`     | Faz o `UPDATE` de `deleted_at` (compartilhada entre tabelas)  |
+| View `users_without_deleted`      | Somente os registros ativos; é a origem do seu schema         |
+| Trigger `soft_delete_user`        | `INSTEAD OF DELETE` na view: chama a função em vez de apagar  |
+| Índice `users_deleted_at_index`   | Índice parcial, `WHERE deleted_at IS NULL`                    |
 
-## View filtrando registro ativos
+```
+Repo.delete(user)
+  -> DELETE FROM users_without_deleted WHERE id = ...
+  -> trigger soft_delete_user (INSTEAD OF DELETE)
+  -> public.soft_delete()
+  -> UPDATE ... SET deleted_at = current_timestamp WHERE id = ...
+```
 
-A view receberá o nome da sua tabela + `_without_deleted`.
-Ela será sua tabela de registros ativos, filtrando os registro deletados.
-É essa view que você precisará utilizar no seu schema (elixir).
+## View vs. tabela
 
-## Trigger que invocará a função de exclusão
-
-Essa função será criada em sua view, onde, após um `DELETE` no banco, será invocada a funcão `soft_delte` e ao invés de excluir, será marcada como excluída.
-
-## View VS tabela
-
-É importante entender a diferença entre a view e sua tabela.
-A view é nada mais é do que uma query em sua tabela, filtrnado por registro não removidos. Já
-a tabela, funciona de maneira normal, retornando todos os dados, incluíndo os excluídos.
+A view é uma consulta sobre a sua tabela que filtra os registros não excluídos.
+A tabela continua funcionando normalmente: retorna todos os dados, inclusive os
+excluídos, e um `DELETE` nela **apaga de verdade**.
 
 ## Instalação
 
@@ -32,6 +39,8 @@ a tabela, funciona de maneira normal, retornando todos os dados, incluíndo os e
 def deps do
   [
     {:skeleton_soft_delete, "~> 1.0.0"}
+    # ou, direto do repositório:
+    # {:skeleton_soft_delete, github: "skeleton-elixir/skeleton_soft_delete"}
   ]
 end
 ```
@@ -39,12 +48,18 @@ end
 ## Configuração
 
 ```elixir
-config :skeleton_soft_delete, view_suffix: "_without_deleted"
+config :skeleton_soft_delete,
+  view_suffix: "_without_deleted",
+  deleted_at_field_type: :utc_datetime_usec
 ```
 
-Essa é a configuração padrão, você não precisa declará-la se não desejar mudar o sufixo da view.
+Esses são os valores padrão; só declare o que quiser mudar. O schema lê a
+configuração em tempo de compilação, então use `config/config.exs` e recompile
+(`mix compile --force`) após alterá-la.
 
 ## Criando o contexto
+
+Um módulo da sua aplicação concentra os `use` (opcional, mas prático):
 
 ```elixir
 # lib/app/app.ex
@@ -55,6 +70,9 @@ defmodule App do
       use Ecto.Schema
       import Skeleton.SoftDelete.Schema
       import Ecto.Changeset
+
+      @primary_key {:id, :binary_id, autogenerate: true}
+      @foreign_key_type :binary_id
     end
   end
 
@@ -74,12 +92,12 @@ end
 ### Criando a migration
 
 ```elixir
-# priv/migrations/00000000000000_create_users.exs
+# priv/repo/migrations/00000000000000_create_users.exs
 
 defmodule App.Repo.Migrations.CreateUsers do
   use App, :migration
 
-  def change do
+  def up do
     before_setup_soft_delete(:users, :user)
 
     create table(:users, primary_key: false) do
@@ -95,18 +113,69 @@ defmodule App.Repo.Migrations.CreateUsers do
 
     after_setup_soft_delete(:users, :user)
   end
+
+  def down do
+    delete_soft_delete(:users, :user)
+    drop table(:users)
+  end
 end
 ```
 
-A função `before_setup_soft_delete` será responsável por remover a view `_without_deleted` caso a mesma tenha sido criada anteriormente e tamém a trigger responsável por não deletar o registro e sim informar uma data de deleção `deleted_at`. Essa remoção se faz necessária pois caso seja incluído ou alterado um algum campo, as atualizações dos campos serão contemplados na nova view que será criada através da função `after_setup_soft_delete` que será detalhada a baixo.
+- `before_setup_soft_delete` cria a função `soft_delete()` e remove a view e a
+  trigger, caso já existam.
+- `add_soft_delete_field` cria a coluna `deleted_at`.
+- `after_setup_soft_delete` cria a view, o índice e a trigger.
 
-A funcão `add_soft_delete_field()` irá criar a columna `deleted_at` em sua tabela. Essa coluna será responsável por informar que e quando aquele registro foi excluído.
-A função `after_setup_soft_delete` será responsável por recriar a view `_without_deleted` e também a trigger do soft_delete.
+> Com `def change` a migration roda, mas o `mix ecto.rollback` falha, porque os
+> comandos SQL não são reversíveis automaticamente. Use `up`/`down`.
+
+### Alterando a tabela
+
+A view não enxerga colunas novas sozinha. Envolva toda alteração de colunas com
+as mesmas duas chamadas, para recriá-la:
+
+```elixir
+def up do
+  before_setup_soft_delete(:users, :user)
+
+  alter table(:users) do
+    add :name, :string
+  end
+
+  after_setup_soft_delete(:users, :user)
+end
+
+def down do
+  before_setup_soft_delete(:users, :user)
+
+  alter table(:users) do
+    remove :name
+  end
+
+  after_setup_soft_delete(:users, :user)
+end
+```
+
+### Outros schemas do PostgreSQL (prefixo)
+
+As funções de migration aceitam o prefixo como terceiro argumento (padrão
+`"public"`); crie a tabela no mesmo prefixo. A função `soft_delete()` fica sempre
+em `public`.
+
+```elixir
+before_setup_soft_delete(:users, :user, "tenant_a")
+
+create table(:users, prefix: "tenant_a") do
+  add_soft_delete_field()
+end
+
+after_setup_soft_delete(:users, :user, "tenant_a")
+```
 
 ### Criando o Schema
 
 ```elixir
-# lib/app/accounts/user/user.ex
+# lib/app/accounts/user.ex
 
 defmodule App.Accounts.User do
   use App, :schema
@@ -124,7 +193,53 @@ defmodule App.Accounts.User do
 end
 ```
 
-A partir de agora, qualquer `Repo.delete` utilizando seu schema `User`, irá sinalizar que a linha foi excluída.
-Você poderá realizar queries com segurança nesse schema `User`, pois ele sempre filtrará os registros excluídos.
+A partir de agora, um `Repo.delete` de um registro lido por `User` apenas o marca
+como excluído, e as consultas em `User` não o retornam mais.
 
-Caso você precise realmente trazer os registros excluídos em uma query, basta utilizar o Schema assim: `User.with_deleted()`, exemplo: `Repo.all(User.with_deleted())` trará todos os registros, incluindo os deletados. Já Repo.all(User) trará apenas os registros que não foram marcados como deletados, ou seja, os que o processo do soft_delete não incluiu uma data no campo `deleted_at`.
+Para incluir os excluídos, use `User.with_deleted()` (função que você declara no
+schema, como acima):
+
+```elixir
+Repo.all(User)                  # somente ativos
+Repo.all(User.with_deleted())   # todos, inclusive os excluídos
+```
+
+Para restaurar um registro:
+
+```elixir
+User.with_deleted()
+|> Repo.get!(id)
+|> Ecto.Changeset.change(deleted_at: nil)
+|> Repo.update!()
+```
+
+## Cuidados
+
+- **`with_deleted` apaga de verdade.** Um `Repo.delete` de um registro carregado
+  por essa origem, ou um `Repo.delete_all(User.with_deleted())`, remove a linha
+  definitivamente.
+- **Constraints precisam de `:name`.** O Ecto deduz o nome a partir da view:
+  use `unique_constraint(:email, name: :users_email_index)`.
+- **Índices únicos incluem os excluídos.** Para reaproveitar um valor, crie um
+  índice parcial: `unique_index(:users, [:email], where: "deleted_at IS NULL")`.
+- **`ON DELETE` não dispara.** A exclusão é um `UPDATE`; trate os registros
+  filhos na aplicação.
+- **A tabela precisa de uma coluna `id`.**
+- **Fuso horário.** `deleted_at` recebe `current_timestamp` no `TimeZone` da
+  sessão do PostgreSQL; mantenha-o em UTC.
+
+## Desenvolvimento
+
+Requer Elixir 1.15 ou superior (exigência das dependências travadas no
+`mix.lock`) e um PostgreSQL acessível. O padrão é `localhost`, ajustável pelas
+variáveis `POSTGRES_HOST`, `POSTGRES_USERNAME` e `POSTGRES_PASSWORD`.
+
+```sh
+mix deps.get
+mix test   # cria e migra o banco skeleton_soft_delete_test
+mix docs
+```
+
+## Licença
+
+[MIT](LICENSE)

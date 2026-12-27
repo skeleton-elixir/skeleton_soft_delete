@@ -21,6 +21,7 @@ defmodule SkeletonSoftDelete.MixProject do
       description: description(),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      docs: docs(),
       aliases: aliases()
     ]
   end
@@ -36,12 +37,21 @@ defmodule SkeletonSoftDelete.MixProject do
   defp deps do
     [
       {:ecto_sql, "~> 3.0"},
-      {:postgrex, ">= 0.0.0"}
+      {:postgrex, ">= 0.0.0"},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
 
   defp description do
     "O Skeleton SoftDelete ajuda no tratamento de dados excluídos em sua aplicação, onde, nada é realmente deletado."
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      source_ref: "master",
+      extras: ["README.md", "CHANGELOG.md", "LICENSE"]
+    ]
   end
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
