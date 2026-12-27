@@ -1,3 +1,5 @@
+[English](schemas-and-queries.md) | [Português (Brasil)](schemas-and-queries.pt-BR.md)
+
 # Schemas e consultas
 
 ## API de `Skeleton.SoftDelete.Schema`

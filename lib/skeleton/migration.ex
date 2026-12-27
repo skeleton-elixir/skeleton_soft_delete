@@ -1,19 +1,19 @@
 defmodule Skeleton.SoftDelete.Migration do
   @moduledoc """
-  Funções de migration que criam, no PostgreSQL, a estrutura do soft delete.
+  Migration functions that create the soft delete structure in PostgreSQL.
 
-  Importe o módulo na migration (`import Skeleton.SoftDelete.Migration`). Para
-  uma tabela `users`, com nome no singular `user`, são criados:
+  Import the module in the migration (`import Skeleton.SoftDelete.Migration`). For
+  a `users` table, with singular name `user`, the following are created:
 
-  | Objeto   | Nome                            | Papel                                          |
+  | Object   | Name                            | Role                                           |
   |----------|---------------------------------|------------------------------------------------|
-  | Coluna   | `deleted_at`                    | `NULL` = ativo; preenchida = excluído          |
-  | Função   | `public.soft_delete()`          | Preenche `deleted_at` no lugar de apagar       |
-  | View     | `users_without_deleted`         | Só as linhas com `deleted_at IS NULL`          |
-  | Trigger  | `soft_delete_user`              | `INSTEAD OF DELETE` na view, chama a função    |
-  | Índice   | `users_deleted_at_index`        | Parcial, `WHERE deleted_at IS NULL`            |
+  | Column   | `deleted_at`                    | `NULL` = active; filled in = deleted           |
+  | Function | `public.soft_delete()`          | Fills in `deleted_at` instead of deleting      |
+  | View     | `users_without_deleted`         | Only the rows with `deleted_at IS NULL`        |
+  | Trigger  | `soft_delete_user`              | `INSTEAD OF DELETE` on the view, calls the function |
+  | Index    | `users_deleted_at_index`        | Partial, `WHERE deleted_at IS NULL`            |
 
-  O SQL gerado (com o prefixo padrão `public`) é:
+  The generated SQL (with the default `public` prefix) is:
 
   ```sql
   CREATE OR REPLACE FUNCTION public.soft_delete() RETURNS trigger AS $$
@@ -33,14 +33,14 @@ defmodule Skeleton.SoftDelete.Migration do
   FOR EACH ROW EXECUTE PROCEDURE public.soft_delete();
   ```
 
-  A função é única para o banco inteiro e compartilhada por todas as tabelas.
-  Dentro da trigger, `TG_TABLE_NAME` é o nome da view: o `UPDATE` é feito nela,
-  e o PostgreSQL o repassa à tabela por ser uma view simples, atualizável.
+  There is a single function for the whole database, shared by all tables. Inside
+  the trigger, `TG_TABLE_NAME` is the name of the view: the `UPDATE` is made on it,
+  and PostgreSQL passes it on to the table because it is a simple, updatable view.
 
-  ## Criando uma tabela
+  ## Creating a table
 
-  Chame `before_setup_soft_delete/3` antes de mexer na tabela e
-  `after_setup_soft_delete/3` depois:
+  Call `before_setup_soft_delete/3` before touching the table and
+  `after_setup_soft_delete/3` afterwards:
 
       defmodule App.Repo.Migrations.CreateUsers do
         use Ecto.Migration
@@ -66,10 +66,10 @@ defmodule Skeleton.SoftDelete.Migration do
         end
       end
 
-  ## Alterando uma tabela
+  ## Altering a table
 
-  A view guarda a lista de colunas do momento em que foi criada (o `SELECT *` é
-  expandido pelo PostgreSQL). Toda alteração de colunas precisa recriá-la:
+  The view keeps the list of columns from the moment it was created (PostgreSQL
+  expands the `SELECT *`). Every column change needs to recreate it:
 
       def up do
         before_setup_soft_delete(:users, :user)
@@ -93,43 +93,43 @@ defmodule Skeleton.SoftDelete.Migration do
 
   ## Rollback
 
-  As funções deste módulo usam `execute/1` com um único comando, que o Ecto não
-  sabe reverter. Em migrations com `change/0` a aplicação (`up`) funciona, mas
-  `mix ecto.rollback` falha com `Ecto.MigrationError`. Escreva `up/0` e `down/0`,
-  como acima, se precisar de rollback.
+  The functions in this module use `execute/1` with a single command, which Ecto
+  does not know how to reverse. In migrations with `change/0` applying (`up`)
+  works, but `mix ecto.rollback` fails with `Ecto.MigrationError`. Write `up/0` and
+  `down/0`, as above, if you need rollback.
 
-  ## Limitações
+  ## Limitations
 
-    * A tabela precisa ter uma coluna `id` que identifique a linha: a função usa
+    * The table must have an `id` column that identifies the row: the function uses
       `WHERE id = $1`.
-    * `deleted_at` recebe `current_timestamp`. Em colunas `timestamp` sem fuso
-      (o que o Ecto cria para `:utc_datetime_usec`), o PostgreSQL grava o horário
-      no `TimeZone` da sessão; mantenha-o em UTC para o valor ser lido
-      corretamente.
-    * A exclusão é um `UPDATE`: regras `ON DELETE` das chaves estrangeiras
-      (`CASCADE`, `SET NULL`, `RESTRICT`) **não** são acionadas.
-    * Índices únicos continuam considerando as linhas excluídas. Para permitir
-      reutilizar um valor, use um índice parcial:
+    * `deleted_at` receives `current_timestamp`. In `timestamp` columns without
+      time zone (what Ecto creates for `:utc_datetime_usec`), PostgreSQL stores the
+      time in the session `TimeZone`; keep it in UTC so the value is read
+      correctly.
+    * Deletion is an `UPDATE`: the `ON DELETE` rules of foreign keys (`CASCADE`,
+      `SET NULL`, `RESTRICT`) are **not** triggered.
+    * Unique indexes still take deleted rows into account. To allow reusing a
+      value, use a partial index:
       `create unique_index(:users, [:email], where: "deleted_at IS NULL")`.
-    * A proteção vale para `DELETE` na view. Um `DELETE` direto na tabela apaga a
-      linha.
+    * The protection applies to `DELETE` on the view. A `DELETE` directly on the
+      table removes the row.
   """
 
   use Ecto.Migration
   import Skeleton.SoftDelete.Config
 
   @doc """
-  Prepara o banco **antes** de criar ou alterar uma tabela com soft delete.
+  Prepares the database **before** creating or altering a soft delete table.
 
-  Cria (ou substitui) a função `public.soft_delete()` e remove, se existirem, a
-  view e a trigger da tabela, liberando as colunas para alteração.
+  Creates (or replaces) the `public.soft_delete()` function and drops, if they
+  exist, the table's view and trigger, freeing the columns to be changed.
 
-    * `table_name` - nome da tabela, ex.: `:users`
-    * `singular_name` - nome no singular, usado no nome da trigger, ex.: `:user`
-    * `prefix` - schema do PostgreSQL onde está a tabela (padrão `"public"`)
+    * `table_name` - table name, e.g. `:users`
+    * `singular_name` - singular name, used in the trigger name, e.g. `:user`
+    * `prefix` - PostgreSQL schema where the table is (default `"public"`)
 
-  A remoção da view não usa `CASCADE`: se outros objetos dependerem dela, a
-  migration falha.
+  Dropping the view does not use `CASCADE`: if other objects depend on it, the
+  migration fails.
 
       before_setup_soft_delete(:users, :user)
       before_setup_soft_delete(:users, :user, "tenant_a")
@@ -143,9 +143,9 @@ defmodule Skeleton.SoftDelete.Migration do
   end
 
   @doc """
-  Adiciona a coluna `deleted_at`, dentro de `create table` ou `alter table`.
+  Adds the `deleted_at` column, inside `create table` or `alter table`.
 
-  O tipo vem de `Skeleton.SoftDelete.Config.deleted_at_field_type/0`.
+  The type comes from `Skeleton.SoftDelete.Config.deleted_at_field_type/0`.
 
       create table(:users) do
         add_soft_delete_field()
@@ -156,14 +156,15 @@ defmodule Skeleton.SoftDelete.Migration do
   end
 
   @doc """
-  Monta a estrutura do soft delete **depois** de criar ou alterar a tabela.
+  Builds the soft delete structure **after** creating or altering the table.
 
-  Cria a view de registros ativos, o índice parcial em `deleted_at` (se ainda não
-  existir) e a trigger `INSTEAD OF DELETE` na view. Recebe os mesmos argumentos
-  de `before_setup_soft_delete/3`; a tabela já precisa ter a coluna `deleted_at`.
+  Creates the active records view, the partial index on `deleted_at` (if it does
+  not exist yet) and the `INSTEAD OF DELETE` trigger on the view. Takes the same
+  arguments as `before_setup_soft_delete/3`; the table must already have the
+  `deleted_at` column.
 
-  Em um prefixo diferente de `"public"`, a tabela deve ser criada no mesmo
-  prefixo:
+  With a prefix other than `"public"`, the table must be created in the same
+  prefix:
 
       before_setup_soft_delete(:users, :user, "tenant_a")
 
@@ -182,10 +183,10 @@ defmodule Skeleton.SoftDelete.Migration do
   end
 
   @doc """
-  Remove a trigger e a view de uma tabela.
+  Drops the trigger and the view of a table.
 
-  A tabela, a coluna `deleted_at`, o índice e a função `public.soft_delete()`
-  são mantidos. Chame antes de um `drop table`.
+  The table, the `deleted_at` column, the index and the `public.soft_delete()`
+  function are kept. Call it before a `drop table`.
 
       delete_soft_delete(:users, :user)
   """
@@ -196,10 +197,10 @@ defmodule Skeleton.SoftDelete.Migration do
   end
 
   @doc """
-  Remove a função `public.soft_delete()` do banco.
+  Drops the `public.soft_delete()` function from the database.
 
-  Só funciona depois que todas as triggers que a usam forem removidas (veja
-  `delete_soft_delete/3`); caso contrário o PostgreSQL recusa o `DROP`.
+  It only works after all the triggers that use it have been removed (see
+  `delete_soft_delete/3`); otherwise PostgreSQL refuses the `DROP`.
   """
   @spec delete_soft_delete_function() :: :ok
   def delete_soft_delete_function do
@@ -209,13 +210,13 @@ defmodule Skeleton.SoftDelete.Migration do
   end
 
   @doc """
-  Cria ou substitui a função de trigger `public.soft_delete()`.
+  Creates or replaces the `public.soft_delete()` trigger function.
 
-  A função executa `UPDATE ... SET deleted_at = current_timestamp WHERE id =
-  OLD.id` na relação que disparou a trigger e retorna `OLD`, para que o `DELETE`
-  conte a linha como afetada (e o Ecto não acuse registro obsoleto).
+  The function runs `UPDATE ... SET deleted_at = current_timestamp WHERE id =
+  OLD.id` on the relation that fired the trigger and returns `OLD`, so that the
+  `DELETE` counts the row as affected (and Ecto does not report a stale record).
 
-  `before_setup_soft_delete/3` já a chama.
+  `before_setup_soft_delete/3` already calls it.
   """
   @spec create_or_replace_function() :: :ok
   def create_or_replace_function do
@@ -237,8 +238,8 @@ defmodule Skeleton.SoftDelete.Migration do
     """)
   end
 
-  # O PostgreSQL expande o `*` na criação: colunas novas só aparecem na view
-  # depois que ela é recriada.
+  # PostgreSQL expands the `*` at creation time: new columns only show up in the
+  # view after it is recreated.
   defp create_view(prefix, table_name) do
     execute("""
       CREATE VIEW "#{prefix}"."#{table_name}#{view_suffix()}" AS
@@ -246,16 +247,16 @@ defmodule Skeleton.SoftDelete.Migration do
     """)
   end
 
-  # Índice parcial: cobre só as linhas ativas, as mesmas que a view expõe.
-  # `if_not_exists` porque o índice sobrevive à recriação da view.
+  # Partial index: covers only the active rows, the same ones the view exposes.
+  # `if_not_exists` because the index survives the view being recreated.
   defp create_index(prefix, table_name) do
     create_if_not_exists(
       index(table_name, [:deleted_at], prefix: prefix, where: "deleted_at IS NULL")
     )
   end
 
-  # A trigger fica na view, não na tabela: um DELETE direto na tabela continua
-  # apagando a linha.
+  # The trigger lives on the view, not on the table: a DELETE directly on the
+  # table still removes the row.
   defp create_trigger(prefix, table_name, singular_name) do
     execute("""
       CREATE TRIGGER soft_delete_#{singular_name}

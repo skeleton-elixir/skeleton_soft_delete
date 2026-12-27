@@ -1,23 +1,25 @@
-# Sobre o Skeleton SoftDelete
+[English](README.md) | [Português (Brasil)](README.pt-BR.md)
 
-O Skeleton SoftDelete ajuda no tratamento de dados excluídos em sua aplicação:
-um `DELETE` feito pelo seu schema não apaga a linha, apenas preenche a coluna
-`deleted_at`. Toda a técnica se baseia em uma view, uma trigger e uma função
-criadas diretamente no PostgreSQL.
+# About Skeleton SoftDelete
 
-Requer PostgreSQL e Ecto SQL 3.x.
+Skeleton SoftDelete helps you handle deleted data in your application: a
+`DELETE` made through your schema does not remove the row, it only fills in the
+`deleted_at` column. The whole technique relies on a view, a trigger and a
+function created directly in PostgreSQL.
 
-# Funcionamento
+Requires PostgreSQL and Ecto SQL 3.x.
 
-Para uma tabela `users`:
+# How it works
 
-| Objeto no PostgreSQL              | Papel                                                         |
+For a `users` table:
+
+| PostgreSQL object                 | Role                                                          |
 |-----------------------------------|---------------------------------------------------------------|
-| Coluna `users.deleted_at`         | `NULL` = registro ativo; preenchida = excluído                |
-| Função `public.soft_delete()`     | Faz o `UPDATE` de `deleted_at` (compartilhada entre tabelas)  |
-| View `users_without_deleted`      | Somente os registros ativos; é a origem do seu schema         |
-| Trigger `soft_delete_user`        | `INSTEAD OF DELETE` na view: chama a função em vez de apagar  |
-| Índice `users_deleted_at_index`   | Índice parcial, `WHERE deleted_at IS NULL`                    |
+| Column `users.deleted_at`         | `NULL` = active record; filled in = deleted                   |
+| Function `public.soft_delete()`   | Runs the `UPDATE` of `deleted_at` (shared across tables)      |
+| View `users_without_deleted`      | Active records only; it is the source of your schema          |
+| Trigger `soft_delete_user`        | `INSTEAD OF DELETE` on the view: calls the function instead of deleting |
+| Index `users_deleted_at_index`    | Partial index, `WHERE deleted_at IS NULL`                     |
 
 ```
 Repo.delete(user)
@@ -27,25 +29,25 @@ Repo.delete(user)
   -> UPDATE ... SET deleted_at = current_timestamp WHERE id = ...
 ```
 
-## View vs. tabela
+## View vs. table
 
-A view é uma consulta sobre a sua tabela que filtra os registros não excluídos.
-A tabela continua funcionando normalmente: retorna todos os dados, inclusive os
-excluídos, e um `DELETE` nela **apaga de verdade**.
+The view is a query over your table that filters for records that have not been
+deleted. The table keeps working as usual: it returns all the data, including
+deleted records, and a `DELETE` on it **really deletes**.
 
-## Instalação
+## Installation
 
 ```elixir
 def deps do
   [
     {:skeleton_soft_delete, "~> 1.0.0"}
-    # ou, direto do repositório:
+    # or, straight from the repository:
     # {:skeleton_soft_delete, github: "skeleton-elixir/skeleton_soft_delete"}
   ]
 end
 ```
 
-## Configuração
+## Configuration
 
 ```elixir
 config :skeleton_soft_delete,
@@ -53,13 +55,13 @@ config :skeleton_soft_delete,
   deleted_at_field_type: :utc_datetime_usec
 ```
 
-Esses são os valores padrão; só declare o que quiser mudar. O schema lê a
-configuração em tempo de compilação, então use `config/config.exs` e recompile
-(`mix compile --force`) após alterá-la.
+These are the default values; declare only what you want to change. The schema
+reads the configuration at compile time, so use `config/config.exs` and recompile
+(`mix compile --force`) after changing it.
 
-## Criando o contexto
+## Creating the context
 
-Um módulo da sua aplicação concentra os `use` (opcional, mas prático):
+A module in your application gathers the `use` calls (optional, but handy):
 
 ```elixir
 # lib/app/app.ex
@@ -89,7 +91,7 @@ defmodule App do
 end
 ```
 
-### Criando a migration
+### Creating the migration
 
 ```elixir
 # priv/repo/migrations/00000000000000_create_users.exs
@@ -121,18 +123,18 @@ defmodule App.Repo.Migrations.CreateUsers do
 end
 ```
 
-- `before_setup_soft_delete` cria a função `soft_delete()` e remove a view e a
-  trigger, caso já existam.
-- `add_soft_delete_field` cria a coluna `deleted_at`.
-- `after_setup_soft_delete` cria a view, o índice e a trigger.
+- `before_setup_soft_delete` creates the `soft_delete()` function and drops the
+  view and the trigger, if they already exist.
+- `add_soft_delete_field` creates the `deleted_at` column.
+- `after_setup_soft_delete` creates the view, the index and the trigger.
 
-> Com `def change` a migration roda, mas o `mix ecto.rollback` falha, porque os
-> comandos SQL não são reversíveis automaticamente. Use `up`/`down`.
+> With `def change` the migration runs, but `mix ecto.rollback` fails, because
+> the SQL commands cannot be reversed automatically. Use `up`/`down`.
 
-### Alterando a tabela
+### Altering the table
 
-A view não enxerga colunas novas sozinha. Envolva toda alteração de colunas com
-as mesmas duas chamadas, para recriá-la:
+The view does not see new columns on its own. Wrap every column change with the
+same two calls, so the view is recreated:
 
 ```elixir
 def up do
@@ -156,11 +158,11 @@ def down do
 end
 ```
 
-### Outros schemas do PostgreSQL (prefixo)
+### Other PostgreSQL schemas (prefix)
 
-As funções de migration aceitam o prefixo como terceiro argumento (padrão
-`"public"`); crie a tabela no mesmo prefixo. A função `soft_delete()` fica sempre
-em `public`.
+The migration functions accept the prefix as a third argument (default
+`"public"`); create the table in the same prefix. The `soft_delete()` function
+always lives in `public`.
 
 ```elixir
 before_setup_soft_delete(:users, :user, "tenant_a")
@@ -172,7 +174,7 @@ end
 after_setup_soft_delete(:users, :user, "tenant_a")
 ```
 
-### Criando o Schema
+### Creating the schema
 
 ```elixir
 # lib/app/accounts/user.ex
@@ -193,18 +195,18 @@ defmodule App.Accounts.User do
 end
 ```
 
-A partir de agora, um `Repo.delete` de um registro lido por `User` apenas o marca
-como excluído, e as consultas em `User` não o retornam mais.
+From now on, a `Repo.delete` of a record read through `User` only marks it as
+deleted, and queries on `User` no longer return it.
 
-Para incluir os excluídos, use `User.with_deleted()` (função que você declara no
-schema, como acima):
+To include deleted records, use `User.with_deleted()` (a function you declare in
+the schema, as above):
 
 ```elixir
-Repo.all(User)                  # somente ativos
-Repo.all(User.with_deleted())   # todos, inclusive os excluídos
+Repo.all(User)                  # active only
+Repo.all(User.with_deleted())   # all, including deleted ones
 ```
 
-Para restaurar um registro:
+To restore a record:
 
 ```elixir
 User.with_deleted()
@@ -213,52 +215,53 @@ User.with_deleted()
 |> Repo.update!()
 ```
 
-## Cuidados
+## Caveats
 
-- **`with_deleted` apaga de verdade.** Um `Repo.delete` de um registro carregado
-  por essa origem, ou um `Repo.delete_all(User.with_deleted())`, remove a linha
-  definitivamente.
-- **Constraints precisam de `:name`.** O Ecto deduz o nome a partir da view:
-  use `unique_constraint(:email, name: :users_email_index)`.
-- **Índices únicos incluem os excluídos.** Para reaproveitar um valor, crie um
-  índice parcial: `unique_index(:users, [:email], where: "deleted_at IS NULL")`.
-- **`ON DELETE` não dispara.** A exclusão é um `UPDATE`; trate os registros
-  filhos na aplicação.
-- **A tabela precisa de uma coluna `id`.**
-- **Fuso horário.** `deleted_at` recebe `current_timestamp` no `TimeZone` da
-  sessão do PostgreSQL; mantenha-o em UTC.
+- **`with_deleted` really deletes.** A `Repo.delete` of a record loaded from that
+  source, or a `Repo.delete_all(User.with_deleted())`, removes the row
+  permanently.
+- **Constraints need `:name`.** Ecto derives the name from the view: use
+  `unique_constraint(:email, name: :users_email_index)`.
+- **Unique indexes include deleted records.** To reuse a value, create a partial
+  index: `unique_index(:users, [:email], where: "deleted_at IS NULL")`.
+- **`ON DELETE` does not fire.** Deletion is an `UPDATE`; handle child records in
+  the application.
+- **The table needs an `id` column.**
+- **Time zone.** `deleted_at` receives `current_timestamp` in the `TimeZone` of
+  the PostgreSQL session; keep it in UTC.
 
-## Skill para o Claude
+## Claude skill
 
-A pasta `skills/skeleton-soft-delete-lib` traz uma skill que ensina o Claude a
-instalar, configurar e usar a biblioteca. Ela vem com a dependência instalada do
-GitHub (a versão 1.0.0 do Hex não a inclui). Na raiz do seu projeto, crie um
-link simbólico:
+The `skills/skeleton-soft-delete-lib` folder holds a skill that teaches Claude to
+install, configure and use the library. It comes with the dependency installed
+from GitHub (version 1.0.0 on Hex does not include it). At the root of your
+project, create a symbolic link:
 
 ```sh
 mkdir -p .claude/skills
 ln -s ../../deps/skeleton_soft_delete/skills/skeleton-soft-delete-lib .claude/skills/skeleton-soft-delete-lib
 ```
 
-Ou copie, se preferir versionar o conteúdo (repita após atualizar a biblioteca):
+Or copy it, if you prefer to version the content (repeat after updating the
+library):
 
 ```sh
 mkdir -p .claude/skills
 cp -R deps/skeleton_soft_delete/skills/skeleton-soft-delete-lib .claude/skills/
 ```
 
-## Desenvolvimento
+## Development
 
-Requer Elixir 1.15 ou superior (exigência das dependências travadas no
-`mix.lock`) e um PostgreSQL acessível. O padrão é `localhost`, ajustável pelas
-variáveis `POSTGRES_HOST`, `POSTGRES_USERNAME` e `POSTGRES_PASSWORD`.
+Requires Elixir 1.15 or later (required by the dependencies locked in `mix.lock`)
+and a reachable PostgreSQL. The default is `localhost`, adjustable through the
+`POSTGRES_HOST`, `POSTGRES_USERNAME` and `POSTGRES_PASSWORD` variables.
 
 ```sh
 mix deps.get
-mix test   # cria e migra o banco skeleton_soft_delete_test
+mix test   # creates and migrates the skeleton_soft_delete_test database
 mix docs
 ```
 
-## Licença
+## License
 
 [MIT](LICENSE)

@@ -1,39 +1,39 @@
 defmodule Skeleton.SoftDelete.Config do
   @moduledoc """
-  Configuração do Skeleton SoftDelete, lida do ambiente da aplicação
-  `:skeleton_soft_delete`.
+  Skeleton SoftDelete configuration, read from the `:skeleton_soft_delete`
+  application environment.
 
-  As duas chaves são opcionais:
+  Both keys are optional:
 
-  | Chave                    | Padrão               | Para que serve                                |
+  | Key                      | Default              | What it is for                                |
   |--------------------------|----------------------|-----------------------------------------------|
-  | `:view_suffix`           | `"_without_deleted"` | Sufixo do nome da view de registros ativos    |
-  | `:deleted_at_field_type` | `:utc_datetime_usec` | Tipo Ecto da coluna e do campo `deleted_at`   |
+  | `:view_suffix`           | `"_without_deleted"` | Suffix of the active records view name        |
+  | `:deleted_at_field_type` | `:utc_datetime_usec` | Ecto type of the `deleted_at` column and field |
 
       # config/config.exs
       config :skeleton_soft_delete,
         view_suffix: "_without_deleted",
         deleted_at_field_type: :utc_datetime_usec
 
-  ## Atenção ao alterar a configuração
+  ## Be careful when changing the configuration
 
-  `Skeleton.SoftDelete.Schema.soft_delete/1` e
-  `Skeleton.SoftDelete.Schema.soft_delete_field/0` são avaliados quando o schema
-  é **compilado**, enquanto `Skeleton.SoftDelete.Migration` lê os valores quando
-  a migration é **executada**. Por isso:
+  `Skeleton.SoftDelete.Schema.soft_delete/1` and
+  `Skeleton.SoftDelete.Schema.soft_delete_field/0` are evaluated when the schema
+  is **compiled**, while `Skeleton.SoftDelete.Migration` reads the values when the
+  migration is **run**. Therefore:
 
-    * defina os valores em um arquivo carregado na compilação
-      (`config/config.exs`, e não `config/runtime.exs`);
-    * após mudá-los, recompile a aplicação (`mix compile --force`);
-    * views já criadas mantêm o nome antigo até serem recriadas por uma nova
-      migration.
+    * set the values in a file loaded at compile time (`config/config.exs`, not
+      `config/runtime.exs`);
+    * after changing them, recompile the application (`mix compile --force`);
+    * views already created keep the old name until a new migration recreates
+      them.
   """
 
   @doc """
-  Sufixo acrescentado ao nome da tabela para formar o nome da view.
+  Suffix appended to the table name to form the view name.
 
-  Com a configuração padrão, a tabela `users` tem a view
-  `users_without_deleted`.
+  With the default configuration, the `users` table has the
+  `users_without_deleted` view.
 
       iex> Skeleton.SoftDelete.Config.view_suffix()
       "_without_deleted"
@@ -42,8 +42,8 @@ defmodule Skeleton.SoftDelete.Config do
   def view_suffix, do: config(:view_suffix, "_without_deleted")
 
   @doc """
-  Tipo Ecto usado na coluna `deleted_at` (migration) e no campo de mesmo nome
-  (schema).
+  Ecto type used in the `deleted_at` column (migration) and in the field of the
+  same name (schema).
 
       iex> Skeleton.SoftDelete.Config.deleted_at_field_type()
       :utc_datetime_usec
@@ -52,11 +52,11 @@ defmodule Skeleton.SoftDelete.Config do
   def deleted_at_field_type, do: config(:deleted_at_field_type, :utc_datetime_usec)
 
   @doc """
-  Lê a chave `key` do ambiente da aplicação `:skeleton_soft_delete`, devolvendo
-  `default` quando ela não foi configurada.
+  Reads the key `key` from the `:skeleton_soft_delete` application environment,
+  returning `default` when it has not been configured.
 
-      iex> Skeleton.SoftDelete.Config.config(:chave_inexistente, "padrão")
-      "padrão"
+      iex> Skeleton.SoftDelete.Config.config(:missing_key, "default")
+      "default"
   """
   @spec config(atom(), term()) :: term()
   def config(key, default \\ nil) do

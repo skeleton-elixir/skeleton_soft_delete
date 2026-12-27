@@ -43,14 +43,14 @@ defmodule SkeletonSoftDelete.MixProject do
   end
 
   defp description do
-    "O Skeleton SoftDelete ajuda no tratamento de dados excluídos em sua aplicação, onde, nada é realmente deletado."
+    "Skeleton SoftDelete helps you handle deleted data in your application, where nothing is really deleted."
   end
 
   defp docs do
     [
       main: "readme",
       source_ref: "master",
-      extras: ["README.md", "CHANGELOG.md", "LICENSE"]
+      extras: ["README.md", "README.pt-BR.md", "CHANGELOG.md", "CHANGELOG.pt-BR.md", "LICENSE"]
     ]
   end
 
@@ -61,7 +61,7 @@ defmodule SkeletonSoftDelete.MixProject do
     [
       maintainers: @maintainers,
       licenses: ["MIT"],
-      files: ~w(lib skills CHANGELOG.md LICENSE mix.exs README.md),
+      files: ~w(lib skills CHANGELOG.md CHANGELOG.pt-BR.md LICENSE mix.exs README.md README.pt-BR.md),
       links: %{
         "GitHub" => @source_url,
         "Changelog" => "#{@source_url}/blob/master/CHANGELOG.md"

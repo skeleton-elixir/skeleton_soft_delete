@@ -1,3 +1,5 @@
+[English](testing-and-troubleshooting.md) | [Português (Brasil)](testing-and-troubleshooting.pt-BR.md)
+
 # Testes, problemas e limitações
 
 ## Testar
