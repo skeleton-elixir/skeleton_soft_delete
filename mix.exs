@@ -61,7 +61,7 @@ defmodule SkeletonSoftDelete.MixProject do
     [
       maintainers: @maintainers,
       licenses: ["MIT"],
-      files: ~w(lib CHANGELOG.md LICENSE mix.exs README.md),
+      files: ~w(lib skills CHANGELOG.md LICENSE mix.exs README.md),
       links: %{
         "GitHub" => @source_url,
         "Changelog" => "#{@source_url}/blob/master/CHANGELOG.md"

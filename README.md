@@ -228,6 +228,25 @@ User.with_deleted()
 - **Fuso horário.** `deleted_at` recebe `current_timestamp` no `TimeZone` da
   sessão do PostgreSQL; mantenha-o em UTC.
 
+## Skill para o Claude
+
+A pasta `skills/skeleton-soft-delete-lib` traz uma skill que ensina o Claude a
+instalar, configurar e usar a biblioteca. Ela vem com a dependência instalada do
+GitHub (a versão 1.0.0 do Hex não a inclui). Na raiz do seu projeto, crie um
+link simbólico:
+
+```sh
+mkdir -p .claude/skills
+ln -s ../../deps/skeleton_soft_delete/skills/skeleton-soft-delete-lib .claude/skills/skeleton-soft-delete-lib
+```
+
+Ou copie, se preferir versionar o conteúdo (repita após atualizar a biblioteca):
+
+```sh
+mkdir -p .claude/skills
+cp -R deps/skeleton_soft_delete/skills/skeleton-soft-delete-lib .claude/skills/
+```
+
 ## Desenvolvimento
 
 Requer Elixir 1.15 ou superior (exigência das dependências travadas no
