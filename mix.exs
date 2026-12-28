@@ -21,6 +21,7 @@ defmodule SkeletonSoftDelete.MixProject do
       description: description(),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      docs: docs(),
       aliases: aliases()
     ]
   end
@@ -36,12 +37,21 @@ defmodule SkeletonSoftDelete.MixProject do
   defp deps do
     [
       {:ecto_sql, "~> 3.0"},
-      {:postgrex, ">= 0.0.0"}
+      {:postgrex, ">= 0.0.0"},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
 
   defp description do
-    "O Skeleton SoftDelete ajuda no tratamento de dados excluídos em sua aplicação, onde, nada é realmente deletado."
+    "Skeleton SoftDelete helps you handle deleted data in your application, where nothing is really deleted."
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      source_ref: "master",
+      extras: ["README.md", "README.pt-BR.md", "CHANGELOG.md", "CHANGELOG.pt-BR.md", "LICENSE"]
+    ]
   end
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
@@ -51,7 +61,7 @@ defmodule SkeletonSoftDelete.MixProject do
     [
       maintainers: @maintainers,
       licenses: ["MIT"],
-      files: ~w(lib CHANGELOG.md LICENSE mix.exs README.md),
+      files: ~w(lib skills CHANGELOG.md CHANGELOG.pt-BR.md LICENSE mix.exs README.md README.pt-BR.md),
       links: %{
         "GitHub" => @source_url,
         "Changelog" => "#{@source_url}/blob/master/CHANGELOG.md"
